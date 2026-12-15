@@ -305,12 +305,31 @@ body {
   box-shadow: var(--shadow-hover);
 }
 
+.card-code-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 20px;
+}
+
 .card-code {
   font-size: 8px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.7);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.card-conv-badge {
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #042f2e;
+  background: #2dd4bf;
+  padding: 0 4px;
+  border-radius: 3px;
+  line-height: 1.3;
+  z-index: 4;
 }
 
 .card-name {
@@ -405,6 +424,25 @@ body {
   z-index: 3;
 }
 
+/* - Card: Convalidated (diagonal teal line + badge) - */
+.card-convalidated {
+  animation: approvedPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  border-color: rgba(45, 212, 191, 0.65);
+}
+
+.card-convalidated::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -10%;
+  right: -10%;
+  height: 2.5px;
+  background-color: #2dd4bf;
+  transform: translateY(-50%) rotate(-32deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
 @keyframes approvedPop {
   0% { transform: scale(0.95); }
   50% { transform: scale(1.03); }
@@ -426,6 +464,25 @@ body {
 .card-locked:hover {
   transform: none;
   box-shadow: var(--shadow-card);
+}
+
+.card-locked.card-convalidate-target {
+  cursor: pointer;
+  opacity: 0.82;
+  border-style: dashed;
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+.card-locked.card-convalidate-target:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  border-color: #2dd4bf;
+  opacity: 0.95;
+}
+
+.card-locked.card-convalidate-target .card-lock {
+  color: #2dd4bf;
+  opacity: 0.75;
 }
 
 .card-lock {
@@ -610,6 +667,29 @@ body {
   background: var(--accent);
   color: white;
   border-color: var(--accent);
+}
+
+.btn-convalidate {
+  border-color: #0f766e;
+  color: #2dd4bf;
+}
+
+.btn-convalidate:hover {
+  background: rgba(20, 184, 166, 0.18);
+  border-color: #14b8a6;
+  color: #5eead4;
+}
+
+.btn-convalidate-on {
+  background: #0d9488;
+  color: white;
+  border-color: #14b8a6;
+}
+
+.btn-convalidate-on:hover {
+  background: #0f766e;
+  color: white;
+  border-color: #2dd4bf;
 }
 
 /* - Tooltip - */
@@ -880,6 +960,32 @@ body {
   justify-content: center;
 }
 
+.tutorial-convalidate-highlight {
+  animation: tutorialPulseTeal 2s ease-in-out infinite;
+}
+
+.tutorial-convalidate-highlight .btn-convalidate {
+  background: var(--bg-elevated);
+  color: #5eead4;
+  border-color: #14b8a6;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tutorial-convalidate-highlight .btn-convalidate.btn-convalidate-on {
+  background: #0d9488;
+  color: white;
+}
+
+@keyframes tutorialPulseTeal {
+  0%, 100% { box-shadow: 0 0 20px 4px rgba(20, 184, 166, 0.5); }
+  50% { box-shadow: 0 0 32px 10px rgba(45, 212, 191, 0.75); }
+}
+
 @keyframes tutorialPulse {
   0%, 100% { box-shadow: 0 0 20px 4px rgba(59, 130, 246, 0.5); }
   50% { box-shadow: 0 0 32px 10px rgba(59, 130, 246, 0.75); }
@@ -921,6 +1027,15 @@ body {
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
   border-bottom: 6px solid var(--accent);
+}
+
+.tutorial-arrow-text-teal {
+  background: #0d9488;
+  box-shadow: 0 6px 20px rgba(20, 184, 166, 0.5);
+}
+
+.tutorial-arrow-text-teal::after {
+  border-bottom-color: #0d9488;
 }
 
 .tutorial-arrow-down {
@@ -1228,8 +1343,9 @@ body {
   color: #475569;
 }
 
-/* Aprobado diagonal line */
-.tut-card-aprobado .tut-demo-card-line {
+/* Aprobado / Convalidado diagonal line */
+.tut-card-aprobado .tut-demo-card-line,
+.tut-card-convalidated .tut-demo-card-line-teal {
   position: absolute;
   top: 50%;
   left: -10%;
@@ -1239,6 +1355,20 @@ body {
   transform: rotate(-35deg);
   pointer-events: none;
   z-index: 3;
+}
+
+.tut-card-convalidated {
+  border-color: rgba(45, 212, 191, 0.75) !important;
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.25);
+}
+
+.tut-card-convalidated .tut-demo-card-line-teal {
+  background: #2dd4bf;
+}
+
+.tut-card-conv-ready {
+  border-style: dashed !important;
+  border-color: rgba(45, 212, 191, 0.55) !important;
 }
 
 /* Locked card style */
@@ -1984,6 +2114,33 @@ body {
   gap: 1rem;
   margin-bottom: 1rem;
   border-radius: var(--radius);
+}
+
+.convalidate-banner {
+  background: rgba(13, 148, 136, 0.16);
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  color: #ccfbf1;
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  border-radius: var(--radius);
+}
+
+.convalidate-banner-btn {
+  background: #0d9488;
+  border-color: #14b8a6;
+  color: white;
+  font-weight: 700;
+  padding: 0.35rem 0.85rem;
+}
+
+.convalidate-banner-btn:hover {
+  background: #0f766e;
+  border-color: #2dd4bf;
+  color: white;
 }
 .share-input {
   width: 100%;

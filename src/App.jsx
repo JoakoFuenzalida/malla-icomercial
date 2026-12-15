@@ -50,6 +50,24 @@ function getPrereqChain(courseId, allCourses) {
   return chain;
 }
 
+// Removes normally-approved courses whose prerequisites are no longer met
+// (either approved or convalidated), while keeping convalidated courses intact.
+function pruneInvalidApproved(nextApproved, nextConvalidated, allCourses) {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const c of allCourses) {
+      if (nextApproved.has(c.id)) {
+        const met = c.prerequisites.every((p) => nextApproved.has(p) || nextConvalidated.has(p));
+        if (!met) {
+          nextApproved.delete(c.id);
+          changed = true;
+        }
+      }
+    }
+  }
+}
+
 function TutorialIntro({ onNext, onSkip }) {
   const [active, setActive] = useState(null);
 
@@ -69,7 +87,7 @@ function TutorialIntro({ onNext, onSkip }) {
 
   return (
     <>
-      <span className="tut-step-label">Paso 1 de 2</span>
+      <span className="tut-step-label">Paso 1 de 5</span>
       <h2 className="tutorial-title">Bienvenido a la Malla Interactiva</h2>
       <p className="tutorial-desc">Cada asignatura se representa con un recuadro como este. Pasa el mouse por las etiquetas o el recuadro para descubrir cada elemento.</p>
 
@@ -205,7 +223,7 @@ function TutorialRuta({ onNext, onBack }) {
 
   return (
     <>
-      <span className="tut-step-label">Paso 2 de 2</span>
+      <span className="tut-step-label">Paso 2 de 5</span>
       <h2 className="tutorial-title">Modo Ruta</h2>
       <p className="tutorial-desc">Visualiza el camino académico de cada asignatura. Entiende las dependencias y requisitos con un solo vistazo.</p>
 
@@ -319,7 +337,7 @@ function TutorialDragDrop({ onNext, onBack }) {
 
   return (
     <>
-      <span className="tut-step-label">Paso 3 de 4</span>
+      <span className="tut-step-label">Paso 3 de 5</span>
       <h2 className="tutorial-title">Mi Planificador</h2>
       <p className="tutorial-desc">Arrastra y suelta ramos entre semestres para armar tu horario ideal.</p>
 
@@ -357,10 +375,10 @@ function TutorialDragDrop({ onNext, onBack }) {
   );
 }
 
-function TutorialExtraSemester({ onClose, onBack }) {
+function TutorialExtraSemester({ onNext, onBack }) {
   return (
     <>
-      <span className="tut-step-label">Paso 4 de 4</span>
+      <span className="tut-step-label">Paso 4 de 5</span>
       <h2 className="tutorial-title">Extender Malla</h2>
       <p className="tutorial-desc">Si te atrasas o tomas menos carga académica, puedes agregar semestres extra al final de tu malla y arrastrar ramos libremente hacia ellos.</p>
       
@@ -369,7 +387,64 @@ function TutorialExtraSemester({ onClose, onBack }) {
       </div>
       
       <div className="tutorial-nav">
-        <button className="tutorial-btn tut-btn-rounded" style={{ backgroundColor: '#22c55e' }} onClick={onClose}>¡Empezar a planificar!</button>
+        <button className="tutorial-btn tut-btn-rounded" onClick={onNext}>Siguiente</button>
+        <button className="tutorial-skip" onClick={onBack}>Volver</button>
+      </div>
+    </>
+  );
+}
+
+function TutorialConvalidar({ onClose, onBack }) {
+  const [convalidatedDemo, setConvalidatedDemo] = useState(false);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setConvalidatedDemo((prev) => !prev);
+    }, 2000);
+    setConvalidatedDemo(true);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <>
+      <span className="tut-step-label">Paso 5 de 5</span>
+      <h2 className="tutorial-title">Convalidar Ramos</h2>
+      <p className="tutorial-desc">¿Te convalidaron asignaturas de otra carrera o universidad? Activa el Modo Convalidar para marcar ramos sin necesitar sus prerrequisitos.</p>
+
+      <div className="tut-demo-grid" style={{ gap: '2rem', padding: '1rem 0', justifyContent: 'center' }}>
+        <div className="tut-demo-col" style={{ alignItems: 'center' }}>
+          <div className={`tut-demo-card ${convalidatedDemo ? "tut-card-convalidated" : "tut-card-locked tut-card-conv-ready"}`} style={{ "--cat-color": "#78350f" }}>
+            {convalidatedDemo && <div className="tut-demo-card-line tut-demo-card-line-teal"></div>}
+            <div className="tut-demo-top">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span className="tut-demo-code">ICA3214</span>
+                {convalidatedDemo && <span className="card-conv-badge">CONV</span>}
+              </div>
+              <span className={`tut-demo-num ${convalidatedDemo ? "" : "tut-num-locked"}`}>33</span>
+            </div>
+            <div className={convalidatedDemo ? "tut-demo-name" : "tut-demo-name-locked"}>Finanzas 1</div>
+            {!convalidatedDemo && (
+              <div className="tut-demo-lock-icon" style={{ color: '#2dd4bf' }}>
+                <span className="material-symbols-outlined" style={{ fontSize: 14 }}>lock_open</span>
+              </div>
+            )}
+            <div className="tut-demo-bottom">
+              <div className="tut-demo-dots"><span></span><span></span></div>
+              <span className="tut-demo-cr">4 cr</span>
+            </div>
+          </div>
+          <span className="tut-demo-label" style={{ color: convalidatedDemo ? '#2dd4bf' : undefined }}>
+            {convalidatedDemo ? "Convalidado" : "Bloqueado"}
+          </span>
+        </div>
+      </div>
+
+      <div className="tut-info-box" style={{ backgroundColor: 'rgba(13, 148, 136, 0.12)', borderColor: '#14b8a6', color: 'var(--text-primary)' }}>
+        <p>Usa el botón <strong style={{ color: '#2dd4bf' }}>Convalidar</strong> en la barra superior. Los ramos convalidados suman créditos, llevan la etiqueta <strong>CONV</strong> y desbloquean los ramos siguientes.</p>
+      </div>
+
+      <div className="tutorial-nav">
+        <button className="tutorial-btn tut-btn-rounded" style={{ backgroundColor: '#0d9488' }} onClick={onClose}>¡Empezar a planificar!</button>
         <button className="tutorial-skip" onClick={onBack}>Volver</button>
       </div>
     </>
@@ -480,6 +555,16 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
       return new Set();
     }
   });
+
+  const [convalidated, setConvalidated] = useState(() => {
+    if (readOnlyData) return new Set(readOnlyData.convalidated || []);
+    try {
+      const saved = localStorage.getItem(`malla-${careerKey}-convalidated`);
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
   
   const [plannedSemesters, setPlannedSemesters] = useState(() => {
     if (readOnlyData) return readOnlyData.plannedSemesters || {};
@@ -511,13 +596,16 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
   const [shareId, setShareId] = useState("");
   const [shareStatus, setShareStatus] = useState(null); // null, 'loading', 'success', 'error'
   const [isPlannerMode, setIsPlannerMode] = useState(true);
+  const [convalidateMode, setConvalidateMode] = useState(false);
   const [hovered, setHovered] = useState(null);
   const [showRoute, setShowRoute] = useState(false);
   const [showEaster, setShowEaster] = useState(false);
   const rutaBtnRef = useRef(null);
+  const convalidateBtnRef = useRef(null);
   const modeToggleRef = useRef(null);
   const addSemBtnRef = useRef(null);
   const [rutaBtnRect, setRutaBtnRect] = useState(null);
+  const [convalidateBtnRect, setConvalidateBtnRect] = useState(null);
   const [modeToggleRect, setModeToggleRect] = useState(null);
   const [addSemBtnRect, setAddSemBtnRect] = useState(null);
 
@@ -552,6 +640,10 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
         const r = rutaBtnRef.current.getBoundingClientRect();
         setRutaBtnRect({ top: r.top, left: r.left, width: r.width, height: r.height });
       }
+      if (convalidateBtnRef.current) {
+        const c = convalidateBtnRef.current.getBoundingClientRect();
+        setConvalidateBtnRect({ top: c.top, left: c.left, width: c.width, height: c.height });
+      }
       if (modeToggleRef.current) {
         const m = modeToggleRef.current.getBoundingClientRect();
         setModeToggleRect({ top: m.top, left: m.left, width: m.width, height: m.height });
@@ -577,7 +669,7 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
 
   const openTutorial = useCallback(() => setTutorialStep(0), []);
 
-  const persist = useCallback((nextApproved, nextPlanned) => {
+  const persist = useCallback((nextApproved, nextPlanned, nextConvalidated) => {
     if (isReadOnly) return;
     if (nextApproved !== undefined) {
       setApproved(nextApproved);
@@ -586,6 +678,10 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
     if (nextPlanned !== undefined) {
       setPlannedSemesters(nextPlanned);
       if (!isShared) localStorage.setItem(`malla-${careerKey}-planned`, JSON.stringify(nextPlanned));
+    }
+    if (nextConvalidated !== undefined) {
+      setConvalidated(nextConvalidated);
+      if (!isShared) localStorage.setItem(`malla-${careerKey}-convalidated`, JSON.stringify([...nextConvalidated]));
     }
   }, [careerKey, isReadOnly, isShared]);
 
@@ -615,6 +711,7 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
           id: shareId,
           careerKey,
           approved: [...approved],
+          convalidated: [...convalidated],
           plannedSemesters,
           editable: shareEditable,
           extraSemesters
@@ -631,25 +728,53 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
     }
   };
 
+  const isPassed = useCallback(
+    (courseId) => approved.has(courseId) || convalidated.has(courseId),
+    [approved, convalidated]
+  );
+
   const isAvailable = useCallback(
-    (course) => course.prerequisites.every((p) => approved.has(p)),
-    [approved]
+    (course) => course.prerequisites.every((p) => isPassed(p)),
+    [isPassed]
   );
 
   const toggleCourse = useCallback(
     (course) => {
-      const next = new Set(approved);
-      if (next.has(course.id)) {
-        next.delete(course.id);
-        const deps = getDependent(course.id, courses);
-        for (const d of deps) next.delete(d);
+      if (isReadOnly) return;
+      if (convalidateMode) {
+        const nextConv = new Set(convalidated);
+        const nextApp = new Set(approved);
+        if (nextConv.has(course.id)) {
+          nextConv.delete(course.id);
+          pruneInvalidApproved(nextApp, nextConv, courses);
+        } else {
+          nextConv.add(course.id);
+          nextApp.delete(course.id);
+        }
+        persist(nextApp, undefined, nextConv);
+        return;
+      }
+
+      if (convalidated.has(course.id)) {
+        const nextConv = new Set(convalidated);
+        const nextApp = new Set(approved);
+        nextConv.delete(course.id);
+        pruneInvalidApproved(nextApp, nextConv, courses);
+        persist(nextApp, undefined, nextConv);
+        return;
+      }
+
+      const nextApp = new Set(approved);
+      if (nextApp.has(course.id)) {
+        nextApp.delete(course.id);
+        pruneInvalidApproved(nextApp, convalidated, courses);
       } else {
         if (!isAvailable(course)) return;
-        next.add(course.id);
+        nextApp.add(course.id);
       }
-      persist(next, undefined);
+      persist(nextApp, undefined, undefined);
     },
-    [approved, persist, isAvailable, courses]
+    [isReadOnly, convalidateMode, convalidated, approved, persist, isAvailable, courses]
   );
 
   const moveCourse = useCallback((courseId, targetSemester) => {
@@ -691,70 +816,63 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
     });
   };
 
+  const toggleCourseGroup = useCallback(
+    (groupCourses, maxSem) => {
+      const nextApp = new Set(approved);
+      const nextConv = new Set(convalidated);
+      const allDone = groupCourses.length > 0 && groupCourses.every((c) => nextApp.has(c.id) || nextConv.has(c.id));
+      if (allDone) {
+        for (const c of groupCourses) {
+          nextApp.delete(c.id);
+          nextConv.delete(c.id);
+        }
+        pruneInvalidApproved(nextApp, nextConv, courses);
+        persist(nextApp, undefined, nextConv);
+      } else {
+        for (const c of courses) {
+          const targetSem = plannedSemesters[c.id] || c.semester;
+          if (targetSem > 0 && targetSem <= maxSem && !nextConv.has(c.id)) {
+            nextApp.add(c.id);
+          }
+        }
+        persist(nextApp, undefined, undefined);
+      }
+    },
+    [approved, convalidated, persist, courses, plannedSemesters]
+  );
+
   const markSemester = useCallback(
     (sem) => {
-      const next = new Set(approved);
       const semCourses = courses.filter((c) => (plannedSemesters[c.id] || c.semester) === sem);
-      const allApproved = semCourses.every((c) => next.has(c.id));
-      if (allApproved) {
-        for (const c of semCourses) {
-          next.delete(c.id);
-          const deps = getDependent(c.id, courses);
-          for (const d of deps) next.delete(d);
-        }
-      } else {
-        // Find all courses up to this semester
-        const coursesUpToSem = courses.filter((c) => {
-          const targetSem = plannedSemesters[c.id] || c.semester;
-          return targetSem > 0 && targetSem <= sem;
-        });
-        for (const c of coursesUpToSem) {
-          next.add(c.id);
-        }
-      }
-      persist(next, undefined);
+      toggleCourseGroup(semCourses, sem);
     },
-    [approved, persist, courses, plannedSemesters]
+    [courses, plannedSemesters, toggleCourseGroup]
   );
 
   const markYear = useCallback(
     (year) => {
       const s1 = year * 2 - 1;
       const s2 = year * 2;
-      const next = new Set(approved);
       const yearCourses = courses.filter((c) => {
         const s = plannedSemesters[c.id] || c.semester;
         return s === s1 || s === s2;
       });
-      const allApproved = yearCourses.every((c) => next.has(c.id));
-      if (allApproved) {
-        for (const c of yearCourses) {
-          next.delete(c.id);
-          const deps = getDependent(c.id, courses);
-          for (const d of deps) next.delete(d);
-        }
-      } else {
-        const coursesUpToSem = courses.filter((c) => {
-          const s = plannedSemesters[c.id] || c.semester;
-          return s > 0 && s <= s2;
-        });
-        for (const c of coursesUpToSem) {
-          next.add(c.id);
-        }
-      }
-      persist(next, undefined);
+      toggleCourseGroup(yearCourses, s2);
     },
-    [approved, persist, courses, plannedSemesters]
+    [courses, plannedSemesters, toggleCourseGroup]
   );
 
-  const clearAll = useCallback(() => persist(new Set(), {}), [persist]);
+  const clearAll = useCallback(() => persist(new Set(), {}, new Set()), [persist]);
 
   const approvedCredits = useMemo(
-    () => courses.filter((c) => approved.has(c.id)).reduce((sum, c) => sum + c.credits, 0),
-    [approved, courses]
+    () => courses.filter((c) => isPassed(c.id)).reduce((sum, c) => sum + c.credits, 0),
+    [isPassed, courses]
   );
 
-  const approvedCount = approved.size;
+  const approvedCount = useMemo(
+    () => courses.filter((c) => isPassed(c.id)).length,
+    [isPassed, courses]
+  );
   const totalCourses = courses.length;
   const pct = Math.round((approvedCredits / TOTAL_CREDITS) * 100);
 
@@ -782,19 +900,20 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
   }, [courses, displaySemesters, plannedSemesters, isPlannerMode]);
 
   function isSemAllDone(sem) {
-    return semesters[sem] && semesters[sem].length > 0 && semesters[sem].every((c) => approved.has(c.id));
+    return semesters[sem] && semesters[sem].length > 0 && semesters[sem].every((c) => isPassed(c.id));
   }
 
   function isYearAllDone(year) {
     const s1 = year * 2 - 1;
     const s2 = year * 2;
     const items = [...(semesters[s1] || []), ...(semesters[s2] || [])];
-    return items.length > 0 && items.every((c) => approved.has(c.id));
+    return items.length > 0 && items.every((c) => isPassed(c.id));
   }
 
   function renderCard(course) {
     const cat = categories[course.category];
     const isApproved = approved.has(course.id);
+    const isConvalidated = convalidated.has(course.id);
     const available = isAvailable(course);
     const isHovered = activeHover === course.id;
     const isPrereq = hoveredPrereqs.has(course.id);
@@ -802,7 +921,8 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
     const dimmed = activeHover && !isHovered && !isPrereq && !isDep;
 
     let status = "locked";
-    if (isApproved) status = "approved";
+    if (isConvalidated) status = "convalidated";
+    else if (isApproved) status = "approved";
     else if (available) status = "available";
     
     const isMoved = !!plannedSemesters[course.id];
@@ -819,7 +939,7 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
           e.dataTransfer.setData("courseId", course.id);
           e.dataTransfer.effectAllowed = "move";
         }}
-        className={`card card-${status} ${(isMoved && isPlannerMode) ? "card-moved" : ""} ${isHovered ? "card-hovered" : ""} ${isPrereq ? "card-prereq-highlight" : ""} ${isDep ? "card-dep-highlight" : ""} ${dimmed ? "card-dimmed" : ""}`}
+        className={`card card-${status} ${(convalidateMode && status === "locked") ? "card-convalidate-target" : ""} ${(isMoved && isPlannerMode) ? "card-moved" : ""} ${isHovered ? "card-hovered" : ""} ${isPrereq ? "card-prereq-highlight" : ""} ${isDep ? "card-dep-highlight" : ""} ${dimmed ? "card-dimmed" : ""}`}
         style={{ "--cat-color": cat.color }}
         onClick={() => toggleCourse(course)}
         onMouseEnter={() => setHovered(course.id)}
@@ -827,11 +947,14 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
       >
         {status === "locked" && (
           <div className="card-lock">
-            <span className="material-symbols-outlined">lock</span>
+            <span className="material-symbols-outlined">{convalidateMode ? "lock_open" : "lock"}</span>
           </div>
         )}
         <span className="card-num">{courseNum[course.id]}</span>
-        <span className="card-code">{course.id}</span>
+        <div className="card-code-row">
+          <span className="card-code">{course.id}</span>
+          {isConvalidated && <span className="card-conv-badge">CONV</span>}
+        </div>
         <div className="card-name">{course.name}</div>
         <div className="card-bottom">
           <div className="card-prereqs">
@@ -887,6 +1010,21 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
               </button>
               <span className="tooltip">Al pasar el mouse sobre un ramo, resalta sus prerequisitos y dependientes</span>
             </div>
+            {!isReadOnly && (
+              <div className="tooltip-wrapper">
+                <button
+                  ref={convalidateBtnRef}
+                  className={`btn btn-convalidate ${convalidateMode ? "btn-convalidate-on" : ""}`}
+                  onClick={() => setConvalidateMode((v) => !v)}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: 14, verticalAlign: "middle", marginRight: 2 }}>
+                    {convalidateMode ? "verified" : "assignment_turned_in"}
+                  </span>
+                  {convalidateMode ? " Convalidar ON" : " Convalidar"}
+                </button>
+                <span className="tooltip">Marca ramos convalidados sin necesidad de cumplir sus prerrequisitos</span>
+              </div>
+            )}
             <button className="btn btn-clear" onClick={clearAll}>
               <span className="material-symbols-outlined" style={{ fontSize: 14, verticalAlign: "middle", marginRight: 2 }}>delete</span>
               Limpiar todo
@@ -916,6 +1054,16 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
               }
             </span>
             <button className="btn" onClick={onGoHome} style={{ marginLeft: '1rem', backgroundColor: 'white', color: 'var(--accent)', borderColor: 'white', fontWeight: 'bold' }}>Volver al Inicio</button>
+          </div>
+        )}
+        {convalidateMode && !isReadOnly && (
+          <div className="convalidate-banner">
+            <span>
+              <strong>Modo Convalidar activo:</strong> haz click en cualquier ramo (incluso bloqueados) para marcarlo o desmarcarlo como convalidado sin cumplir prerrequisitos.
+            </span>
+            <button className="btn convalidate-banner-btn" onClick={() => setConvalidateMode(false)}>
+              Listo
+            </button>
           </div>
         )}
         <div className="dashboard-header">
@@ -1164,6 +1312,31 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
         </div>
       )}
 
+      {tutorialStep === 4 && convalidateBtnRect && !isReadOnly && (
+        <div
+          className="tutorial-ruta-highlight tutorial-convalidate-highlight"
+          style={{
+            top: convalidateBtnRect.top,
+            left: convalidateBtnRect.left,
+            width: convalidateBtnRect.width,
+            height: convalidateBtnRect.height,
+          }}
+        >
+          <button
+            className={`btn btn-convalidate ${convalidateMode ? "btn-convalidate-on" : ""}`}
+            onClick={(e) => { e.stopPropagation(); setConvalidateMode((v) => !v); }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 14, verticalAlign: "middle", marginRight: 2 }}>
+              {convalidateMode ? "verified" : "assignment_turned_in"}
+            </span>
+            {convalidateMode ? " Convalidar ON" : " Convalidar"}
+          </button>
+          <div className="tutorial-arrow-indicator">
+            <span className="tutorial-arrow-text tutorial-arrow-text-teal">Activa aquí para convalidar ramos</span>
+          </div>
+        </div>
+      )}
+
       {shareModalOpen && (
         <div className="tutorial-overlay" onClick={() => setShareModalOpen(false)}>
           <div className="tutorial-modal" onClick={(e) => e.stopPropagation()}>
@@ -1251,7 +1424,8 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
             )}
             {tutorialStep === 1 && <TutorialRuta onNext={() => setTutorialStep(2)} onBack={() => setTutorialStep(0)} />}
             {tutorialStep === 2 && <TutorialDragDrop onNext={() => { setTutorialStep(3); setIsPlannerMode(true); }} onBack={() => setTutorialStep(1)} />}
-            {tutorialStep === 3 && <TutorialExtraSemester onClose={closeTutorial} onBack={() => setTutorialStep(2)} />}
+            {tutorialStep === 3 && <TutorialExtraSemester onNext={() => setTutorialStep(4)} onBack={() => setTutorialStep(2)} />}
+            {tutorialStep === 4 && <TutorialConvalidar onClose={closeTutorial} onBack={() => setTutorialStep(3)} />}
           </div>
         </div>
       )}
