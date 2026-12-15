@@ -1,10 +1,11 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import * as icomData from "./data/courses";
 import * as iciData from "./data/ici-courses";
+import * as eiiData from "./data/eii-courses";
 import html2canvas from "html2canvas";
 import "./App.css";
 
-const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI"];
 
 const CAREERS = {
   icom: {
@@ -17,13 +18,25 @@ const CAREERS = {
     short: "Ing. Civil Informática",
     data: iciData,
   },
+  eii: {
+    name: "Ingeniería Civil Industrial",
+    short: "Ing. Civil Industrial",
+    data: eiiData,
+  },
 };
+
+function getDirectPrereqs(course) {
+  return [
+    ...(course.prerequisites || []),
+    ...((course.orPrerequisites || []).flat()),
+  ];
+}
 
 function getDependent(courseId, allCourses) {
   const deps = new Set();
   function collect(id) {
     for (const c of allCourses) {
-      if (c.prerequisites.includes(id) && !deps.has(c.id)) {
+      if (getDirectPrereqs(c).includes(id) && !deps.has(c.id)) {
         deps.add(c.id);
         collect(c.id);
       }
@@ -42,24 +55,31 @@ function getPrereqChain(courseId, allCourses) {
       if (!chain.has(pid)) {
         chain.add(pid);
         const parent = allCourses.find((c) => c.id === pid);
-        if (parent) collect(parent.prerequisites);
+        if (parent) collect(getDirectPrereqs(parent));
       }
     }
   }
-  collect(course.prerequisites);
+  collect(getDirectPrereqs(course));
   return chain;
 }
 
-// Removes normally-approved courses whose prerequisites are no longer met
-// (either approved or convalidated), while keeping convalidated courses intact.
+// Removes normally-approved courses whose prerequisites or credit milestones
+// are no longer met, while keeping convalidated courses intact.
 function pruneInvalidApproved(nextApproved, nextConvalidated, allCourses) {
   let changed = true;
   while (changed) {
     changed = false;
+    const totalCreds = allCourses
+      .filter((c) => nextApproved.has(c.id) || nextConvalidated.has(c.id))
+      .reduce((sum, c) => sum + c.credits, 0);
     for (const c of allCourses) {
       if (nextApproved.has(c.id)) {
-        const met = c.prerequisites.every((p) => nextApproved.has(p) || nextConvalidated.has(p));
-        if (!met) {
+        const reqsMet = c.prerequisites.every((p) => nextApproved.has(p) || nextConvalidated.has(p));
+        const orReqsMet = (c.orPrerequisites || []).every((group) =>
+          group.some((p) => nextApproved.has(p) || nextConvalidated.has(p))
+        );
+        const creditsMet = !c.requiredCredits || totalCreds >= c.requiredCredits;
+        if (!reqsMet || !orReqsMet || !creditsMet) {
           nextApproved.delete(c.id);
           changed = true;
         }
@@ -479,6 +499,15 @@ function CareerSelector({ onSelect }) {
               <span className="card-credits">{CAREERS.ici.data.TOTAL_CREDITS} cr</span>
             </div>
           </button>
+          <button className="career-card" style={{ "--cat-color": "#c2410c" }} onClick={() => onSelect("eii")}>
+            <span className="career-card-num material-symbols-outlined">engineering</span>
+            <span className="card-code">EII</span>
+            <div className="card-name">Ingeniería Civil Industrial</div>
+            <div className="card-bottom">
+              <div className="card-prereqs"></div>
+              <span className="card-credits">{CAREERS.eii.data.TOTAL_CREDITS} cr</span>
+            </div>
+          </button>
         </div>
 
         <div className="career-features">
@@ -538,8 +567,8 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  const gridCourses = useMemo(() => courses.filter((c) => c.semester > 0), [courses]);
-  const optCourses = useMemo(() => courses.filter((c) => c.semester === 0), [courses]);
+  const optCourses = useMemo(() => courses.filter((c) => c.semester === 0 && c.category !== "practica"), [courses]);
+  const practicaCourses = useMemo(() => courses.filter((c) => c.semester === 0 && c.category === "practica"), [courses]);
   const courseNum = useMemo(() => {
     const map = {};
     courses.forEach((c, i) => { map[c.id] = i + 1; });
@@ -733,9 +762,19 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
     [approved, convalidated]
   );
 
+  const approvedCredits = useMemo(
+    () => courses.filter((c) => isPassed(c.id)).reduce((sum, c) => sum + c.credits, 0),
+    [isPassed, courses]
+  );
+
   const isAvailable = useCallback(
-    (course) => course.prerequisites.every((p) => isPassed(p)),
-    [isPassed]
+    (course) => {
+      const reqsMet = course.prerequisites.every((p) => isPassed(p));
+      const orReqsMet = (course.orPrerequisites || []).every((group) => group.some((p) => isPassed(p)));
+      const creditsMet = !course.requiredCredits || approvedCredits >= course.requiredCredits;
+      return reqsMet && orReqsMet && creditsMet;
+    },
+    [isPassed, approvedCredits]
   );
 
   const toggleCourse = useCallback(
@@ -864,11 +903,6 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
 
   const clearAll = useCallback(() => persist(new Set(), {}, new Set()), [persist]);
 
-  const approvedCredits = useMemo(
-    () => courses.filter((c) => isPassed(c.id)).reduce((sum, c) => sum + c.credits, 0),
-    [isPassed, courses]
-  );
-
   const approvedCount = useMemo(
     () => courses.filter((c) => isPassed(c.id)).length,
     [isPassed, courses]
@@ -961,8 +995,22 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
             {course.prerequisites.map((pid) => (
               <span key={pid} className="card-prereq-num">{courseNum[pid]}</span>
             ))}
+            {(course.orPrerequisites || []).map((group) => (
+              <span
+                key={group.join("-")}
+                className="card-prereq-num card-prereq-or"
+                title={`Requiere aprobar uno: ${group.join(" o ")}`}
+              >
+                {group.map((pid) => courseNum[pid]).join("/")}
+              </span>
+            ))}
+            {course.requiredCredits && (
+              <span className="card-req-credits" title={`Requiere ${course.requiredCredits} créditos acumulados`}>
+                ≥{course.requiredCredits}cr
+              </span>
+            )}
           </div>
-          <span className="card-credits">{course.credits} cr</span>
+          <span className="card-credits">{course.category === "practica" ? "Hito" : `${course.credits} cr`}</span>
         </div>
       </div>
     );
@@ -1164,7 +1212,7 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
                     className={`semester-btn ${isSemAllDone(sem) ? "semester-btn-active" : ""}`}
                     onClick={() => markSemester(sem)}
                   >
-                    Sem {ROMAN[sem]}
+                    Sem {ROMAN[sem] || sem}
                   </button>
                   <div className="semester-cards">
                     {semesters[sem] && semesters[sem].map((course) => renderCard(course))}
@@ -1175,11 +1223,15 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
           </div>
         </div>
 
-        {(() => {
-          const visibleOptCourses = optCourses.filter(c => !(isPlannerMode && plannedSemesters[c.id]));
-          if (visibleOptCourses.length === 0) return null;
+        {[
+          { items: optCourses, title: "Asignaturas Optativas" },
+          { items: practicaCourses, title: "Prácticas Profesionales" },
+        ].map(({ items, title }) => {
+          const visible = items.filter(c => !(isPlannerMode && plannedSemesters[c.id]));
+          if (visible.length === 0) return null;
           return (
-            <div 
+            <div
+              key={title}
               className="optativos-section"
               onDragOver={(e) => {
                 if (isPlannerMode) e.preventDefault();
@@ -1188,21 +1240,21 @@ function MallaApp({ careerKey, careerConfig, onSelectCareer, onGoHome, readOnlyD
                 if (!isPlannerMode) return;
                 e.preventDefault();
                 const courseId = e.dataTransfer.getData("courseId");
-                const isOptative = optCourses.some(c => c.id === courseId);
-                if (isOptative && courseId) {
+                const belongsHere = items.some(c => c.id === courseId);
+                if (belongsHere && courseId) {
                   moveCourse(courseId, null);
                 }
               }}
             >
               <div className="optativos-header">
-                <span>Asignaturas Optativas</span>
+                <span>{title}</span>
               </div>
               <div className="optativos-row">
-                {visibleOptCourses.map((course) => renderCard(course))}
+                {visible.map((course) => renderCard(course))}
               </div>
             </div>
           );
-        })()}
+        })}
       </main>
 
       <footer className="footer malla-footer">
